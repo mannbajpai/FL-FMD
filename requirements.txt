@@ -1,0 +1,11 @@
+flwr
+torch               # use appropriate wheel for your CUDA or CPU
+transformers
+tokenizers
+ipfshttpclient
+web3
+pandas
+scikit-learn
+tqdm
+numpy
+datasets

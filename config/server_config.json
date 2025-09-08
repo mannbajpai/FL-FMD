@@ -1,0 +1,5 @@
+{
+  "server_address": "127.0.0.1:8080",
+  "num_rounds": 3,
+  "client_addresses": ["0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9"]
+}

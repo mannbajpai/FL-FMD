@@ -1,0 +1,13 @@
+# Ignore Python virtual environments
+/.venv
+
+# Ignore temporary files
+*.pth
+*.pyc
+__pycache__/
+
+# Ignore IPFS temporary files
+temp_*.pth
+
+# Ignore node_modules
+hardhat-project/node_modules/
