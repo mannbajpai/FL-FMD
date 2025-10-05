@@ -1,5 +1,5 @@
 {
-  "model_name": "prajjwal1/bert-tiny",
+  "model_name": "huawei-noah/TinyBERT_General_4L_312D",
   "num_labels": 3,
   "max_length": 128,
   "batch_size": 8

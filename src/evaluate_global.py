@@ -5,23 +5,21 @@ from sklearn.metrics import classification_report
 from model import create_tokenizer_and_model, FMDataset, evaluate
 from fl_client import SimpleClassifier
 from torch.utils.data import DataLoader
+from .config_utils import load_model_config
+
+# Load model configuration
+config = load_model_config()
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-config", default="config/model_config.json")
     args = parser.parse_args()
 
-    with open(args.model_config) as f:
-        mcfg = json.load(f)
-
-    # Create tokenizer + base model
-    tokenizer, base_model = create_tokenizer_and_model(
-        model_name=mcfg.get("model_name", "prajjwal1/bert-tiny"),
-        num_labels=mcfg.get("num_labels", 3),
-    )
+    # Create tokenizer + base model using centralized configuration
+    tokenizer, base_model = create_tokenizer_and_model()
 
     # Wrap with SimpleClassifier (same as training)
-    model = SimpleClassifier(base_model, num_labels=mcfg.get("num_labels", 3))
+    model = SimpleClassifier(base_model, num_labels=config.get("num_labels"))
 
     try:
         model.load_state_dict(torch.load("model/global_model.pth", map_location="cpu"))
@@ -42,8 +40,8 @@ def main():
         else:
             print("No 'label' key in sample record.")
 
-    ds = FMDataset(records, tokenizer, max_length=mcfg.get("max_length", 128))
-    dl = DataLoader(ds, batch_size=mcfg.get("batch_size", 8))
+    ds = FMDataset(records, tokenizer, max_length=config.get("max_length"))
+    dl = DataLoader(ds, batch_size=config.get("batch_size"))
 
     print(f"Dataset size: {len(ds)}, DataLoader batches: {len(dl)}")
 

@@ -106,7 +106,10 @@ class FMDDataset(Dataset):
             return {"input_ids": input_ids, "attention_mask": attention_mask}
 
 
-def prepare_datasets():
+def prepare_and_save_datasets():
+    """
+    Prepare datasets and save them to disk for later loading.
+    """
     print(f"Loading training data from {TRAIN_PATH}")
     print(f"Loading test data from {TEST_PATH}")
 
@@ -133,33 +136,40 @@ def prepare_datasets():
     processed_dir = os.path.join(BASE_DIR, "data/processed")
     os.makedirs(processed_dir, exist_ok=True)
 
-    # Extract data for client1_train
-    client1_train_data = [full_dataset.data[i] for i in client1_train.indices]
-    with open(os.path.join(processed_dir, "client1_train.json"), "w", encoding="utf-8") as f:
-        json.dump(client1_train_data, f, indent=2)
+    # Extract and save data
+    datasets = {
+        "client1_train": client1_train,
+        "client1_test": client1_test,
+        "client2_train": client2_train,
+        "client2_test": client2_test,
+        "global_test": test_dataset
+    }
 
-    # Extract data for client1_test
-    client1_test_data = [full_dataset.data[i] for i in client1_test.indices]
-    with open(os.path.join(processed_dir, "client1_test.json"), "w", encoding="utf-8") as f:
-        json.dump(client1_test_data, f, indent=2)
-
-    # Extract data for client2_train
-    client2_train_data = [full_dataset.data[i] for i in client2_train.indices]
-    with open(os.path.join(processed_dir, "client2_train.json"), "w", encoding="utf-8") as f:
-        json.dump(client2_train_data, f, indent=2)
-
-    # Extract data for client2_test
-    client2_test_data = [full_dataset.data[i] for i in client2_test.indices]
-    with open(os.path.join(processed_dir, "client2_test.json"), "w", encoding="utf-8") as f:
-        json.dump(client2_test_data, f, indent=2)
-
-    # Save global test to data/
-    with open(os.path.join(BASE_DIR, "data/global_test.json"), "w", encoding="utf-8") as f:
-        json.dump(test_dataset.data, f, indent=2)
+    for name, dataset in datasets.items():
+        dataset_data = [full_dataset.data[i] for i in dataset.indices] if hasattr(dataset, "indices") else dataset.data
+        with open(os.path.join(processed_dir, f"{name}.json"), "w", encoding="utf-8") as f:
+            json.dump(dataset_data, f, indent=2)
 
     print(f"Saved processed data to {processed_dir}")
 
-    return client1_train, client1_test, client2_train, client2_test, test_dataset
+
+def load_datasets():
+    """
+    Load datasets from disk.
+
+    Returns:
+        dict: A dictionary containing DataLoader objects for each dataset.
+    """
+    processed_dir = os.path.join(BASE_DIR, "data/processed")
+
+    datasets = {}
+    for name in ["client1_train", "client1_test", "client2_train", "client2_test", "global_test"]:
+        path = os.path.join(processed_dir, f"{name}.json")
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        datasets[name] = FMDDataset(data, tokenizer, has_labels="test" not in name)
+
+    return datasets
 
 
 def get_dataloaders(batch_size=16):
@@ -184,8 +194,16 @@ def inspect_samples(dataloader, n=3):
 
 
 if __name__ == "__main__":
-    c1_train, c1_test, c2_train, c2_test, test = get_dataloaders()
-    print(f"Client1 train batches: {len(c1_train)} | Client1 test batches: {len(c1_test)}")
-    print(f"Client2 train batches: {len(c2_train)} | Client2 test batches: {len(c2_test)}")
-    print(f"Global test batches: {len(test)}")
-    inspect_samples(c1_train)
+    prepare_and_save_datasets()
+    datasets = load_datasets()
+
+    c1_train = datasets["client1_train"]
+    c1_test = datasets["client1_test"]
+    c2_train = datasets["client2_train"]
+    c2_test = datasets["client2_test"]
+    test = datasets["global_test"]
+
+    print(f"Client1 train samples: {len(c1_train)} | Client1 test samples: {len(c1_test)}")
+    print(f"Client2 train samples: {len(c2_train)} | Client2 test samples: {len(c2_test)}")
+    print(f"Global test samples: {len(test)}")
+    inspect_samples(DataLoader(c1_train, batch_size=16))

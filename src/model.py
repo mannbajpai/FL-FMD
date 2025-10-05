@@ -4,8 +4,12 @@ from torch.utils.data import Dataset
 from torch.optim import AdamW
 from transformers import AutoTokenizer, AutoModel
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, classification_report
+from config_utils import load_model_config
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+# Load model configuration
+config = load_model_config()
 
 
 class FMDataset(Dataset):
@@ -99,7 +103,13 @@ def load_state_dict_to_model(model, path):
     model.load_state_dict(state)
 
 
-def create_tokenizer_and_model(model_name="prajjwal1/bert-tiny", num_labels=3):
-    tokenizer = AutoTokenizer.from_pretrained(model_name)
-    base_model = AutoModel.from_pretrained(model_name)
+def create_tokenizer_and_model():
+    """
+    Create tokenizer and model based on the configuration.
+
+    Returns:
+        tuple: Tokenizer and model instances.
+    """
+    tokenizer = AutoTokenizer.from_pretrained(config["model_name"])
+    base_model = AutoModel.from_pretrained(config["model_name"])
     return tokenizer, base_model

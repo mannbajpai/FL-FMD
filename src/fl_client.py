@@ -1,10 +1,13 @@
 import torch
 from torch import nn, optim
 from tqdm import tqdm
+from torch.utils.data import DataLoader
 
 # Import dataset prep
-from data_prep import get_dataloaders, tokenizer
+from data_prep import get_dataloaders, tokenizer, load_datasets
 from ipfs_utils import upload_weights_to_ipfs
+from config_utils import load_model_config
+from model import create_tokenizer_and_model
 
 
 # Simple LLM classifier wrapper
@@ -85,20 +88,27 @@ def evaluate(model, dataloader, criterion, device):
 
 
 
-def run_client(client_id, base_model, epochs=1, lr=1e-4):
-    # Load client-specific dataloaders
-    client1_train_loader, client1_test_loader, client2_train_loader, client2_test_loader, test_loader = get_dataloaders()
+# Load model configuration
+config = load_model_config()
+
+def run_client(client_id, base_model=None, epochs=1, lr=1e-4):
+    # Load preprocessed datasets
+    datasets = load_datasets()
 
     if client_id == 1:
-        train_dataloader = client1_train_loader
-        val_dataloader = client1_test_loader
+        train_dataloader = DataLoader(datasets["client1_train"], batch_size=config.get("batch_size"), shuffle=True)
+        val_dataloader = DataLoader(datasets["client1_test"], batch_size=config.get("batch_size"))
     elif client_id == 2:
-        train_dataloader = client2_train_loader
-        val_dataloader = client2_test_loader
+        train_dataloader = DataLoader(datasets["client2_train"], batch_size=config.get("batch_size"), shuffle=True)
+        val_dataloader = DataLoader(datasets["client2_test"], batch_size=config.get("batch_size"))
     else:
         raise ValueError("Invalid client_id. Must be 1 or 2.")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    # Use the centralized configuration for model initialization
+    if base_model is None:
+        _, base_model = create_tokenizer_and_model()
 
     model = SimpleClassifier(base_model).to(device)
     optimizer = optim.Adam(model.parameters(), lr=lr)

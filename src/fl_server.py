@@ -4,6 +4,13 @@ from fl_client import run_client, SimpleClassifier, evaluate
 from ipfs_utils import download_weights_from_ipfs
 import os
 import json
+from config_utils import load_model_config
+from model import create_tokenizer_and_model
+from data_prep import load_datasets
+from torch.utils.data import DataLoader
+
+# Load model configuration
+config = load_model_config()
 
 # ---------- Federated Averaging ----------
 def federated_average(weights_list):
@@ -19,13 +26,18 @@ def federated_average(weights_list):
 def main(epochs=1, rounds=2, save_path="model/global_model.pth"):
     os.makedirs(os.path.dirname(save_path), exist_ok=True)
 
-    # Use a lightweight backbone for local runs
-    base_model = AutoModel.from_pretrained("prajjwal1/bert-tiny")
+    # Use the centralized configuration for model initialization
+    _, base_model = create_tokenizer_and_model()
 
     # Initialize global model wrapper
     global_model = SimpleClassifier(base_model)
 
     print("\n🌍 Starting Federated Learning Server")
+
+    # Load preprocessed datasets
+    datasets = load_datasets()
+    client1_test_loader = DataLoader(datasets["client1_test"], batch_size=config.get("batch_size"))
+    client2_test_loader = DataLoader(datasets["client2_test"], batch_size=config.get("batch_size"))
 
     metrics = []
 
@@ -47,8 +59,6 @@ def main(epochs=1, rounds=2, save_path="model/global_model.pth"):
         global_model.load_state_dict(new_global_weights)
 
         # --- Step 5: Evaluate on client test data ---
-        from data_prep import get_dataloaders
-        _, client1_test_loader, _, client2_test_loader, _ = get_dataloaders()
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         global_model.to(device)
         criterion = torch.nn.CrossEntropyLoss()
