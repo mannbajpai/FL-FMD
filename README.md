@@ -35,6 +35,14 @@ This repository implements a Federated Learning (FL) pipeline with decentralized
 - **Evaluation Metrics**: Comprehensive metrics including accuracy, F1-score, precision, recall, and loss.
 - **Final Report Generation**: Automated report summarizing FL metrics, IPFS performance, and blockchain gas costs.
 
+## Architecture Overview
+
+The following diagram illustrates the high-level architecture of the Federated Learning (FL) system integrated with IPFS and Blockchain for Financial Misinformation Detection (FMD) using BERT models.
+
+![FL + Blockchain + BERT Architecture for FMD](architecture.png)
+
+*Figure 1: Architecture Diagram showing clients training BERT models locally, server aggregating weights via Federated Averaging, IPFS for decentralized storage, and Blockchain for hash tracking and gas cost measurement. Data flows from raw datasets through preprocessing, local training, secure sharing, and global evaluation.*
+
 ## Project Structure
 
 ```
