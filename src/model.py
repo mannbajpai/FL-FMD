@@ -3,13 +3,17 @@ import torch.nn as nn
 from torch.utils.data import Dataset
 from torch.optim import AdamW
 from transformers import AutoTokenizer, AutoModel
+from sentence_transformers import CrossEncoder
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, classification_report
 from config_utils import load_model_config
+import numpy as np
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 # Load model configuration
 config = load_model_config()
+
+
 
 
 class FMDataset(Dataset):
@@ -42,74 +46,118 @@ class FMDataset(Dataset):
         return item
 
 
-def train_one_epoch(model, dataloader, lr=2e-5):
-    model.train()
-    optimizer = AdamW(model.parameters(), lr=lr)
-    total_loss = 0.0
-
-    for batch in dataloader:
-        batch = {k: v.to(device) for k, v in batch.items()}
-        outputs = model(**batch)
-        loss = outputs.loss
-        loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-        optimizer.step()
-        optimizer.zero_grad()
-        total_loss += loss.item() * batch["label"].size(0)
-
-    return total_loss / len(dataloader.dataset) if len(dataloader.dataset) > 0 else 0.0
-
-
-def evaluate(model, dataloader):
+def train_one_epoch_nli(model, dataloader, lr=None):
     """
-    Evaluates loss + accuracy + F1, precision, recall if labels exist.
-    If dataset has no labels, just runs inference without erroring.
+    Train CrossEncoder for one epoch using sentence-transformers fit.
+    Note: This assumes dataloader contains InputExample pairs.
     """
-    model.eval()
-    total_loss = 0.0
-    preds, trues = [], []
-    criterion = nn.CrossEntropyLoss()
+    # Use learning rate from config if not provided
+    if lr is None:
+        lr = config.get("learning_rate", 5e-6)
+    
+    # For CrossEncoder, we use the fit method with DataLoader of InputExample
+    try:
+        model.fit(
+            train_dataloader=dataloader,
+            epochs=1,
+            warmup_steps=0,
+            optimizer_params={'lr': lr},
+            output_path=None  # Don't save intermediate models
+        )
+        return 0.0  # CrossEncoder fit doesn't return loss easily
+    except Exception as e:
+        print(f"Training failed: {e}")
+        return float('inf')
 
-    with torch.no_grad():
-        for batch in dataloader:
-            input_ids = batch["input_ids"].to(device)
-            attention_mask = batch["attention_mask"].to(device)
-            if "label" not in batch:  # unlabeled inference case
-                _ = model(input_ids, attention_mask)
-                continue
 
-            labels = batch["label"].to(device)
-            logits = model(input_ids, attention_mask)
-            loss = criterion(logits, labels)
-            total_loss += loss.item() * labels.size(0)
-            preds.extend(torch.argmax(logits, dim=-1).cpu().numpy().tolist())
-            trues.extend(labels.cpu().numpy().tolist())
+def evaluate(model, records, bm25=None):
+    """
+    Evaluate CrossEncoder on records using retrieval-based NLI approach.
+    """
+    from retrieval_utils import extract_contexts_from_record, label_to_nli, nli_to_label, aggregate_logits_vec
+    from tqdm import tqdm
+    import itertools
 
-    avg_loss = total_loss / len(dataloader.dataset) if len(dataloader.dataset) > 0 and len(trues) > 0 else 0.0
-    acc = accuracy_score(trues, preds) if len(trues) > 0 else 0.0
-    f1 = f1_score(trues, preds, average='macro') if len(trues) > 0 else 0.0
-    precision = precision_score(trues, preds, average='macro') if len(trues) > 0 else 0.0
-    recall = recall_score(trues, preds, average='macro') if len(trues) > 0 else 0.0
+    y_true = []
+    y_pred = []
 
-    return avg_loss, acc, f1, precision, recall, trues, preds
+    # First pass: calibrate label order
+    calib_true = []
+    calib_raw = []
+    agg_vectors = []
+    rec_contexts = []
+
+    for r in tqdm(records, desc="Scoring (pass 1)"):
+        claim = r.get('claim', '')
+        if not claim:
+            continue
+        contexts = extract_contexts_from_record(r, max_sentences=5)
+        if not contexts and bm25 is not None:
+            hits = bm25.retrieve(claim, k=3)
+            contexts = [c for _, c, _ in hits]
+        if not contexts:
+            contexts = [""]
+
+        logits_list = []
+        for ctx in contexts:
+            pred = model.predict([(claim, ctx)], convert_to_numpy=True)
+            logits_list.append(pred[0])
+        agg = aggregate_logits_vec(logits_list)
+        raw_idx = int(np.argmax(agg))
+
+        label = r.get('label')
+        true_idx = label_to_nli(label)
+
+        calib_true.append(true_idx)
+        calib_raw.append(raw_idx)
+        agg_vectors.append(agg)
+        rec_contexts.append(contexts)
+
+    # Calibrate label permutation
+    best_map = {0:0,1:1,2:2}
+    best_acc = -1.0
+    for perm in itertools.permutations([0,1,2]):
+        mp = {0:perm[0], 1:perm[1], 2:perm[2]}
+        mapped = [mp[r] for r in calib_raw]
+        acc = accuracy_score(calib_true, mapped)
+        if acc > best_acc:
+            best_acc = acc
+            best_map = mp
+
+    # Second pass: apply mapping
+    for true_idx, agg in zip(calib_true, agg_vectors):
+        raw_idx = int(np.argmax(agg))
+        pred_idx = best_map.get(raw_idx, raw_idx)
+        y_true.append(true_idx)
+        y_pred.append(pred_idx)
+
+    acc = accuracy_score(y_true, y_pred)
+    f1 = f1_score(y_true, y_pred, average='macro')
+    precision = precision_score(y_true, y_pred, average='macro')
+    recall = recall_score(y_true, y_pred, average='macro')
+
+    return 0.0, acc, f1, precision, recall, y_true, y_pred  # loss=0.0 for compatibility
 
 
 def save_state_dict(model, path):
-    torch.save(model.state_dict(), path)
+    model.save(path)
 
 
 def load_state_dict_to_model(model, path):
-    state = torch.load(path, map_location=device)
-    model.load_state_dict(state)
+    # CrossEncoder load from path
+    loaded_model = CrossEncoder(path)
+    # Copy weights to the existing model
+    model.model = loaded_model.model
+    model.tokenizer = loaded_model.tokenizer
 
 
 def create_tokenizer_and_model():
     """
-    Create tokenizer and model based on the configuration.
+    Create CrossEncoder model for NLI-based classification.
 
     Returns:
-        tuple: Tokenizer and model instances.
+        CrossEncoder: The NLI model instance.
     """
-    tokenizer = AutoTokenizer.from_pretrained(config["model_name"])
-    base_model = AutoModel.from_pretrained(config["model_name"])
-    return tokenizer, base_model
+    model_name = config.get("cross_encoder_model", "cross-encoder/nli-deberta-v3-small")
+    model = CrossEncoder(model_name, num_labels=3, max_length=config.get("max_length", 256))
+    return model

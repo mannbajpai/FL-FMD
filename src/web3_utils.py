@@ -7,11 +7,16 @@ from web3 import Web3
 
 def connect(rpc_url="http://127.0.0.1:8545"):
     w3 = Web3(Web3.HTTPProvider(rpc_url))
-    if not w3.isConnected():
+    if not w3.is_connected():
         raise RuntimeError(f"Web3 not connected to {rpc_url}")
     return w3
 
-def load_contract(w3, deploy_info_path="../deploy_info.json"):
+def load_contract(w3, deploy_info_path=None):
+    if deploy_info_path is None:
+        # Default path: go from src/ to root/
+        import os
+        deploy_info_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "deploy_info.json")
+    
     with open(deploy_info_path, "r") as f:
         deploy = json.load(f)
     address = deploy["address"]

@@ -6,8 +6,11 @@
 *.pyc
 __pycache__/
 
-# Ignore IPFS temporary files
+# Ignore IPFS temporary files and downloaded models
 temp_*.pth
+Qm*/
+client_*_model/
+temp_model_*/
 
 # Ignore node_modules
 hardhat-project/node_modules/

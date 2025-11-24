@@ -3,6 +3,8 @@ import json
 import torch
 from torch.utils.data import Dataset, DataLoader, random_split
 from transformers import AutoTokenizer
+from retrieval_utils import extract_contexts_from_record, label_to_nli
+from sentence_transformers import InputExample
 
 # Paths for raw data
 BASE_DIR = os.path.dirname(os.path.dirname(__file__))
@@ -42,7 +44,13 @@ class FMDDataset(Dataset):
             else:
                 text = claim
 
-            entry = {"text": text}
+            entry = {
+                "text": text,
+                "claim": claim,
+                "justification": justification,
+                "evidence": item.get("evidence", ""),
+                "context": item.get("context", "")
+            }
 
             if has_labels:
                 # Try to get label from item
@@ -191,6 +199,58 @@ def inspect_samples(dataloader, n=3):
         print(f"Text {i+1}:")
         print(tokenizer.decode(batch["input_ids"][i], skip_special_tokens=True))
         print(f"Label: {batch['label'][i].item()}\n")
+
+
+def prepare_nli_pairs(records, max_pairs_per_sample=1, balance_data=True):
+    """
+    Prepare NLI pairs for training: claim + context -> label
+    Optionally balance classes by oversampling minority classes.
+    """
+    from collections import Counter
+    import random
+    
+    pairs = []
+    pairs_by_label = {0: [], 1: [], 2: []}  # 0=refute, 1=nei, 2=support
+    
+    for r in records:
+        claim = r.get('claim', '')
+        if not claim:
+            continue
+        contexts = extract_contexts_from_record(r, max_sentences=3)
+        if not contexts:
+            continue
+        label = r.get('label')
+        y = label_to_nli(label)
+        for ctx in contexts[:max_pairs_per_sample]:
+            pair = InputExample(texts=[claim, ctx], label=int(y))
+            pairs_by_label[int(y)].append(pair)
+    
+    if balance_data:
+        # Find max class size
+        max_size = max(len(pairs_by_label[i]) for i in range(3))
+        print(f"📊 Original class sizes: refute={len(pairs_by_label[0])}, nei={len(pairs_by_label[1])}, support={len(pairs_by_label[2])}")
+        
+        # Oversample minority classes
+        balanced_pairs = []
+        for label_idx in range(3):
+            current_pairs = pairs_by_label[label_idx]
+            if len(current_pairs) < max_size:
+                # Oversample by random sampling with replacement
+                oversampled = random.choices(current_pairs, k=max_size)
+                balanced_pairs.extend(oversampled)
+            else:
+                balanced_pairs.extend(current_pairs)
+        
+        print(f"✅ Balanced dataset: {max_size} samples per class, total={len(balanced_pairs)}")
+        random.shuffle(balanced_pairs)
+        return balanced_pairs
+    else:
+        # Return unbalanced
+        all_pairs = []
+        for label_pairs in pairs_by_label.values():
+            all_pairs.extend(label_pairs)
+        random.shuffle(all_pairs)
+        return all_pairs
 
 
 if __name__ == "__main__":

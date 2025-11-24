@@ -52,16 +52,17 @@ def generate_report():
     # Global Test Evaluation
     if global_eval:
         print("\n🌍 Global Test Set Evaluation:")
-        print(f"   Loss: {global_eval['loss']:.4f}")
         print(f"   Accuracy: {global_eval['accuracy']:.4f}")
         print(f"   F1 Score (Macro): {global_eval['f1']:.4f}")
         print(f"   Precision (Macro): {global_eval['precision']:.4f}")
         print(f"   Recall (Macro): {global_eval['recall']:.4f}")
-        print("   Per-Class Performance:")
-        for class_name in ['support', 'refute', 'nei']:
-            if class_name in global_eval['classification_report']:
-                cls = global_eval['classification_report'][class_name]
-                print(f"     {class_name}: Prec={cls['precision']:.2f}, Rec={cls['recall']:.2f}, F1={cls['f1-score']:.2f}, Support={cls['support']}")
+        # Classification report is optional since it may not be in the JSON
+        if 'classification_report' in global_eval:
+            print("   Per-Class Performance:")
+            for class_name in ['support', 'refute', 'nei']:
+                if class_name in global_eval['classification_report']:
+                    cls = global_eval['classification_report'][class_name]
+                    print(f"     {class_name}: Prec={cls['precision']:.2f}, Rec={cls['recall']:.2f}, F1={cls['f1-score']:.2f}, Support={cls['support']}")
 
     print("\n📊 Federated Learning Metrics:")
 
@@ -70,9 +71,9 @@ def generate_report():
         c1 = round_data["client1"]
         c2 = round_data["client2"]
         print(f"\n--- Round {rnd} ---")
-        print(f"Client 1: Loss={c1['loss']:.4f}, Acc={c1['accuracy']:.4f}, F1={c1['f1']:.4f}, Prec={c1['precision']:.4f}, Rec={c1['recall']:.4f}")
+        print(f"Client 1: Acc={c1['accuracy']:.4f}, F1={c1['f1']:.4f}, Prec={c1['precision']:.4f}, Rec={c1['recall']:.4f}")
         print(f"         IPFS Download Time: {c1['ipfs_download_time']:.4f}s")
-        print(f"Client 2: Loss={c2['loss']:.4f}, Acc={c2['accuracy']:.4f}, F1={c2['f1']:.4f}, Prec={c2['precision']:.4f}, Rec={c2['recall']:.4f}")
+        print(f"Client 2: Acc={c2['accuracy']:.4f}, F1={c2['f1']:.4f}, Prec={c2['precision']:.4f}, Rec={c2['recall']:.4f}")
         print(f"         IPFS Download Time: {c2['ipfs_download_time']:.4f}s")
 
     # Summary

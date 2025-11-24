@@ -11,42 +11,83 @@ from pathlib import Path
 import ipfshttpclient
 import os
 
-def upload_weights_to_ipfs(weights, client_id, ipfs_api_url="http://127.0.0.1:5001/api/v0/add"):
-    """Save weights to a temp file and upload to IPFS. Returns IPFS hash and upload time."""
-    temp_path = Path(f"client_{client_id}_weights.pth")
-    torch.save(weights, temp_path)
-    import requests
+# Detect CUDA availability
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+def upload_weights_to_ipfs(weights, client_id, is_dir=False, ipfs_api_url="http://127.0.0.1:5001/api/v0/add"):
+    """Save weights to a temp file/directory and upload to IPFS. Returns IPFS hash and upload time."""
+    import shutil
+    if is_dir:
+        # For directories (like CrossEncoder models)
+        temp_path = Path(f"client_{client_id}_model")
+        if os.path.exists(temp_path):
+            shutil.rmtree(temp_path)
+        shutil.copytree(weights, temp_path)
+    else:
+        # For state_dict
+        temp_path = Path(f"client_{client_id}_weights.pth")
+        torch.save(weights, temp_path)
+    
     start_time = time.time()
-    with open(temp_path, "rb") as f:
-        response = requests.post(ipfs_api_url, files={"file": f})
+    try:
+        client = connect()
+        # recursive=True handles directories
+        res = client.add(str(temp_path), recursive=True)
+        if isinstance(res, list):
+            # The last element is usually the root directory
+            ipfs_hash = res[-1]["Hash"]
+        else:
+            ipfs_hash = res["Hash"]
+    except Exception as e:
+        print(f"IPFS upload failed: {e}")
+        raise e
+    
     upload_time = time.time() - start_time
-    temp_path.unlink()  # remove temp file
-    ipfs_hash = response.json()["Hash"]
+    if is_dir:
+        shutil.rmtree(temp_path)
+    else:
+        temp_path.unlink()
+    
     return ipfs_hash, upload_time
 
-def download_weights_from_ipfs(ipfs_hash, ipfs_gateway_url="http://127.0.0.1:8080/ipfs/"):
-    """Download weights from local IPFS gateway using hash. Returns weights and download time."""
-    url = ipfs_gateway_url + ipfs_hash
-    import requests
+def download_weights_from_ipfs(ipfs_hash, is_dir=False, ipfs_gateway_url="http://127.0.0.1:8080/ipfs/"):
+    """Download weights/model from local IPFS gateway using hash. Returns weights/model path and download time."""
     start_time = time.time()
-    response = requests.get(url)
-    download_time = time.time() - start_time
-    if response.status_code != 200:
-        print(f"Error downloading from IPFS: HTTP {response.status_code}\nResponse: {response.text}")
-        raise RuntimeError(f"Failed to download weights from IPFS: {url}")
-    temp_path = Path(f"temp_{ipfs_hash}.pth")
-    with open(temp_path, "wb") as f:
-        f.write(response.content)
-    try:
-        weights = torch.load(temp_path, map_location="cpu", weights_only=False)
-    except Exception as e:
-        print(f"Error loading weights from file: {temp_path}\nException: {e}")
-        with open(temp_path, "r", encoding="utf-8", errors="ignore") as f:
-            print(f.read()[:500])  # Print first 500 chars for debugging
+    
+    if is_dir:
+        # For directories, use ipfshttpclient to download the full directory structure
+        try:
+            client = connect()
+            # Download to current directory, folder name will be the hash
+            target_path = get_file(client, ipfs_hash, out_dir=".")
+            download_time = time.time() - start_time
+            return target_path, download_time
+        except Exception as e:
+            print(f"Error downloading directory from IPFS: {e}")
+            raise e
+    else:
+        # For single files (state_dict), use gateway or client
+        url = ipfs_gateway_url + ipfs_hash
+        import requests
+        response = requests.get(url)
+        download_time = time.time() - start_time
+        if response.status_code != 200:
+            print(f"Error downloading from IPFS: HTTP {response.status_code}\nResponse: {response.text}")
+            raise RuntimeError(f"Failed to download from IPFS: {url}")
+
+        temp_path = Path(f"temp_{ipfs_hash}.pth")
+        with open(temp_path, "wb") as f:
+            f.write(response.content)
+        try:
+            weights = torch.load(temp_path, map_location=device, weights_only=False)
+        except Exception as e:
+            print(f"Error loading weights from file: {temp_path}\nException: {e}")
+            with open(temp_path, "r", encoding="utf-8", errors="ignore") as f:
+                print(f.read()[:500])  # Print first 500 chars for debugging
+            temp_path.unlink()
+            raise
         temp_path.unlink()
-        raise
-    temp_path.unlink()
-    return weights, download_time
+        return weights, download_time
 
 def connect(addr="/ip4/127.0.0.1/tcp/5001/http"):
     """
