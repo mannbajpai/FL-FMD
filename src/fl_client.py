@@ -18,18 +18,65 @@ from web3_utils import connect, load_contract, submit_model_hash
 # Load model configuration
 config = load_model_config()
 
-def run_client(client_id, base_model=None, epochs=1, lr=1e-4, account=None):
+def run_client(client_id, base_model=None, epochs=1, lr=1e-4, account=None, use_augmented=False):
+    """
+    Train FL client with optional augmented data
+    
+    Args:
+        client_id: Client identifier (1 or 2)
+        base_model: Pre-trained model to fine-tune
+        epochs: Number of training epochs
+        lr: Learning rate
+        account: Blockchain account for transactions
+        use_augmented: If True, use merged augmented data instead of original
+    """
     # Load preprocessed datasets
-    datasets = load_datasets()
+    if use_augmented:
+        print(f"📊 Loading augmented data for Client {client_id}...")
+        import json
+        import os
+        
+        # Priority order: Full LLM > Limited LLM > Full augmented > old merged
+        paths_to_try = [
+            f"data/merged/client{client_id}_train_full_llm.json",
+            f"data/merged/client{client_id}_train_limited_llm.json",
+            f"data/merged/client{client_id}_train_full_augmented.json",
+            f"data/merged/client{client_id}_train_augmented.json",
+            f"data/merged/client{client_id}_train_merged.json",
+        ]
+        
+        train_data = None
+        for augmented_path in paths_to_try:
+            if os.path.exists(augmented_path):
+                print(f"✅ Using augmented data: {augmented_path}")
+                with open(augmented_path, 'r', encoding='utf-8') as f:
+                    train_data = json.load(f)
+                break
+        
+        if train_data is None:
+            raise FileNotFoundError(f"No augmented data found for client {client_id}")
+            
+        # Load validation data (still use original)
+        datasets = load_datasets()
+        if client_id == 1:
+            val_data = datasets["client1_test"].data
+        elif client_id == 2:
+            val_data = datasets["client2_test"].data
+        else:
+            raise ValueError("Invalid client_id. Must be 1 or 2.")
+    
+    if not use_augmented:
+        # Use original preprocessed datasets
+        datasets = load_datasets()
 
-    if client_id == 1:
-        train_data = datasets["client1_train"].data  # Get raw data for NLI pairs
-        val_data = datasets["client1_test"].data
-    elif client_id == 2:
-        train_data = datasets["client2_train"].data
-        val_data = datasets["client2_test"].data
-    else:
-        raise ValueError("Invalid client_id. Must be 1 or 2.")
+        if client_id == 1:
+            train_data = datasets["client1_train"].data  # Get raw data for NLI pairs
+            val_data = datasets["client1_test"].data
+        elif client_id == 2:
+            train_data = datasets["client2_train"].data
+            val_data = datasets["client2_test"].data
+        else:
+            raise ValueError("Invalid client_id. Must be 1 or 2.")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 

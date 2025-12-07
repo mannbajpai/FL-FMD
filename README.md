@@ -54,6 +54,7 @@ This repository implements a Federated Learning (FL) pipeline with decentralized
 - **Retrieval-Augmented Approach**: BM25 corpus indexing extracts relevant contexts from justification and evidence fields for better claim verification.
 - **Advanced Data Balancing**: Oversampling minority classes to achieve equal distribution across support/refute/nei labels, preventing model collapse.
 - **Class Weighting**: Inverse frequency weighting gives 11.7x more importance to underrepresented NEI class during training.
+- **🚀 NEW: Data Augmentation Pipeline**: Research paper-inspired augmentation using Mocheg dataset (33,880 samples) + Llama 3.1 8B evidence generation + 5× FMD oversampling → **20× training data increase** (see `DATA_AUGMENTATION_README.md`)
 - **IPFS Integration**: Decentralized storage for complete model directories (not just weights), enabling efficient and secure sharing with progressive speed improvements.
 - **Blockchain Integration**: Smart contract for tracking model IPFS hashes and measuring gas costs, fully integrated into the FL pipeline for on-chain audit trails.
 - **Progressive Improvement**: Multi-round FL aggregation shows consistent accuracy gains (40% → 45% → 55%) across training rounds.
@@ -201,11 +202,74 @@ For Windows users with GPU (IPFS runs on host CPU, training on GPU):
 The container will handle blockchain, data prep, FL training (GPU), evaluation, and report. IPFS runs on host for CPU efficiency.
 
 ### Manual Step-by-Step Execution
+
+#### Standard Training (Original Data)
+
 1. Data Preparation
    Prepare the dataset by splitting it into train/test sets for clients:
    ```bash
    python src/data_prep.py
    ```
+
+2. Run Federated Learning (with blockchain):
+   ```bash
+   python src/fl_server.py
+   ```
+
+3. Evaluate Global Model:
+   ```bash
+   python src/evaluate_global.py
+   ```
+
+#### 🚀 NEW: Training with Data Augmentation (Target: 70%+ Accuracy)
+
+For significantly improved results using research paper's augmentation strategy:
+
+**Option A: Simple Offline Augmentation** (Works WITHOUT external downloads):
+   ```bash
+   # If you have network issues (FAISS/Ollama download fails)
+   bash scripts/run_simple_augmentation.sh
+   python src/fl_server.py --augmented
+   ```
+   - Uses: FMD (1,561) + Manual Mocheg (300) + 5× oversampling
+   - Expected: 54.68% → 58-62% accuracy (+4-8%)
+   - Time: 2 minutes
+   - See: `OFFLINE_AUGMENTATION_GUIDE.md`
+
+**Option B: Full Augmentation** (Requires working network):
+
+1. **Setup Augmentation Pipeline** (one-time):
+   ```bash
+   # Install dependencies + Ollama
+   bash scripts/setup_augmentation.sh
+   ```
+
+2. **Quick Test** (5 samples, 3 minutes):
+   ```bash
+   bash scripts/run_augmentation_test.sh
+   ```
+
+3. **Limited Augmentation** (1000 samples, 2-3 hours, RECOMMENDED):
+   ```bash
+   bash scripts/run_augmentation_limited.sh
+   ```
+
+4. **Train with Augmented Data**:
+   ```bash
+   python src/fl_server.py --augmented
+   ```
+
+5. **OR Full Augmentation** (ALL data, 8-12 hours):
+   ```bash
+   bash scripts/run_augmentation_full.sh
+   python src/fl_server.py --augmented
+   ```
+
+**Expected Results**:
+- Simple augmentation: 54.68% → 58-62% (offline, 2 mins)
+- Limited augmentation: 54.68% → 65-68% (1000 samples, 2-3 hrs)
+- Full augmentation: 54.68% → 68-72% (33k samples, 8-12 hrs)
+- See `DATA_AUGMENTATION_README.md` for complete documentation
 
 2. Deploy Smart Contract
    Deploy the blockchain smart contract (required for the integrated pipeline):

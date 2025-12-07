@@ -24,7 +24,16 @@ def federated_average(weights_list):
     return avg_weights
 
 
-def main(epochs=1, rounds=2, save_path="model/global_model"):
+def main(epochs=1, rounds=2, save_path="model/global_model", use_augmented=False):
+    """
+    Run federated learning server
+    
+    Args:
+        epochs: Number of epochs per client per round
+        rounds: Number of FL rounds
+        save_path: Path to save global model
+        use_augmented: If True, clients use augmented data
+    """
     # Ensure save_path is treated as a directory
     if os.path.exists(save_path) and os.path.isfile(save_path):
         print(f"Removing existing file at {save_path} to allow directory creation")
@@ -76,8 +85,8 @@ def main(epochs=1, rounds=2, save_path="model/global_model"):
         print(f"\n================ Round {rnd}/{rounds} ================")
 
         # --- Step 1: Dispatch to clients (train and submit to blockchain) ---
-        ipfs_hash1 = run_client(client_id=1, base_model=global_model, epochs=epochs, account=client_accounts[0])
-        ipfs_hash2 = run_client(client_id=2, base_model=global_model, epochs=epochs, account=client_accounts[1])
+        ipfs_hash1 = run_client(client_id=1, base_model=global_model, epochs=epochs, account=client_accounts[0], use_augmented=use_augmented)
+        ipfs_hash2 = run_client(client_id=2, base_model=global_model, epochs=epochs, account=client_accounts[1], use_augmented=use_augmented)
 
         # --- Step 2: Verify hashes from blockchain (for audit trail) ---
         if contract:
@@ -153,6 +162,18 @@ def main(epochs=1, rounds=2, save_path="model/global_model"):
 
 
 if __name__ == "__main__":
+    import sys
+    
+    # Check for augmented data flag
+    use_augmented = '--augmented' in sys.argv or '--use-augmented' in sys.argv
+    
+    if use_augmented:
+        print("🚀 Running FL with AUGMENTED DATA")
+        print("=" * 70)
+    else:
+        print("🚀 Running FL with ORIGINAL DATA")
+        print("=" * 70)
+    
     # Reduced to 1 epoch, 3 rounds to prevent overfitting
     # Best performance was at Round 1, Epoch 1 with 65.96% val accuracy
-    main(epochs=1, rounds=3)
+    main(epochs=1, rounds=3, use_augmented=use_augmented)

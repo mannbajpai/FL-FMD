@@ -4,9 +4,9 @@ tags:
 - cross-encoder
 - reranker
 - generated_from_trainer
-- dataset_size:1269
+- dataset_size:663
 - loss:CrossEntropyLoss
-- dataset_size:849
+- dataset_size:726
 base_model: cross-encoder/nli-deberta-v3-small
 pipeline_tag: text-classification
 library_name: sentence-transformers
@@ -52,11 +52,11 @@ from sentence_transformers import CrossEncoder
 model = CrossEncoder("cross_encoder_model_id")
 # Get scores for pairs of texts
 pairs = [
-    ["Did Melania Trump Plagiarize a Pamphlet for the 'Be Best' Campaign?", 'Ever since Melania Trump delivered an oddly familiar speech at the Republican National Convention in 2016, the First Lady has been dogged by accusations of plagiarism, many of which were nothing more than fake news.'],
-    ["Did Every Single School Marching Band in DC Just Boycott Trump's Inauguration?", 'On 14 December 2016, misleading reports appeared that not one high schoolmarching band in Washington, D.C.'],
-    ['Was a law passed by Missouri Republicans that reduced the St. Louis minimum wage from $10 to $7.70?', 'In mid-2018, a meme widely shared on social media decried the passage of legislation by Missouri Republicans that allegedly lowered the minimum wage in St.'],
-    ['Is the Trump Administration Making Immigrants Pay $800 for DNA Tests to Get Their Children Back?', 'In mid-July 2018, outraged social media users shared a meme reporting that the administration of U.S.'],
-    ['Is Snapchat creating a database that uses facial recognition technology for government agencies?', "One of the more whimsical messaging options offered by Snapchat  a social media app for mobile devices introduced in 2011  is the ability to personalize selfies in real time and share them instantly with other users, a feature that has at once contributed to the app's immense popularity (Snapchat boasts an estimated 166 million users daily) and raised privacy concerns among some of its customers."],
+    ['Did President Trump Strong Arm Qatar Into Bailing Out Jared Kushner?', 'In October 2018, social media users shared a meme posted by the liberal Facebook page Occupy Democrats reporting a series of events involving Gulf states were the result of President Donald Trump and his son-in-law and adviser Jared Kushner "using American foreign policy to enrich themselves":   Although the sequence of events referenced in the meme is described accurately according to reputable news reports, the motives, connections, and causality the meme ascribes to those events have not been proved.'],
+    ['Is there an anticipated asteroid impact on Earth during the Christmas period?', 'On Oct.'],
+    ['Cook County Correctional Center', 'The photographs displayed below began circulating in May 2008 accompanied by a number of different textual descriptions, all of them identifying the structure shown as a new correctional center somewhere within the United States or United Kingdom (with the variant placing it in Chicago being the most common) and decrying the large expenditure of tax dollars being wasted on pampering criminals by providing them with such luxurious and comfortable surroundings.'],
+    ['Are Amazon workers eligible for government assistance in the form of food stamps?', "Jeff Bezos, founder and chief executive officer of the online retail giant Amazon.com, became the world's richest person in October 2017, according to Forbes magazine."],
+    ["Is There a 'BTS Meal' at McDonald's?", "In mid-April 2021, the fast-food empire McDonald's announced a meal collaboration with the Korean pop boy band BTS."],
 ]
 scores = model.predict(pairs)
 print(scores.shape)
@@ -105,19 +105,19 @@ You can finetune this model on your own dataset.
 
 #### Unnamed Dataset
 
-* Size: 849 training samples
+* Size: 726 training samples
 * Columns: <code>sentence_0</code>, <code>sentence_1</code>, and <code>label</code>
-* Approximate statistics based on the first 849 samples:
-  |         | sentence_0                                                                                     | sentence_1                                                                                     | label                                                              |
-  |:--------|:-----------------------------------------------------------------------------------------------|:-----------------------------------------------------------------------------------------------|:-------------------------------------------------------------------|
-  | type    | string                                                                                         | string                                                                                         | int                                                                |
-  | details | <ul><li>min: 9 characters</li><li>mean: 69.96 characters</li><li>max: 355 characters</li></ul> | <ul><li>min: 4 characters</li><li>mean: 171.3 characters</li><li>max: 964 characters</li></ul> | <ul><li>0: ~33.33%</li><li>1: ~33.33%</li><li>2: ~33.33%</li></ul> |
+* Approximate statistics based on the first 726 samples:
+  |         | sentence_0                                                                                     | sentence_1                                                                                      | label                                                              |
+  |:--------|:-----------------------------------------------------------------------------------------------|:------------------------------------------------------------------------------------------------|:-------------------------------------------------------------------|
+  | type    | string                                                                                         | string                                                                                          | int                                                                |
+  | details | <ul><li>min: 7 characters</li><li>mean: 69.25 characters</li><li>max: 376 characters</li></ul> | <ul><li>min: 4 characters</li><li>mean: 160.69 characters</li><li>max: 964 characters</li></ul> | <ul><li>0: ~33.33%</li><li>1: ~33.33%</li><li>2: ~33.33%</li></ul> |
 * Samples:
-  | sentence_0                                                                                                       | sentence_1                                                                                                                                                                                                                           | label          |
-  |:-----------------------------------------------------------------------------------------------------------------|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:---------------|
-  | <code>Did Melania Trump Plagiarize a Pamphlet for the 'Be Best' Campaign?</code>                                 | <code>Ever since Melania Trump delivered an oddly familiar speech at the Republican National Convention in 2016, the First Lady has been dogged by accusations of plagiarism, many of which were nothing more than fake news.</code> | <code>0</code> |
-  | <code>Did Every Single School Marching Band in DC Just Boycott Trump's Inauguration?</code>                      | <code>On 14 December 2016, misleading reports appeared that not one high schoolmarching band in Washington, D.C.</code>                                                                                                              | <code>0</code> |
-  | <code>Was a law passed by Missouri Republicans that reduced the St. Louis minimum wage from $10 to $7.70?</code> | <code>In mid-2018, a meme widely shared on social media decried the passage of legislation by Missouri Republicans that allegedly lowered the minimum wage in St.</code>                                                             | <code>2</code> |
+  | sentence_0                                                                                 | sentence_1                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | label          |
+  |:-------------------------------------------------------------------------------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:---------------|
+  | <code>Did President Trump Strong Arm Qatar Into Bailing Out Jared Kushner?</code>          | <code>In October 2018, social media users shared a meme posted by the liberal Facebook page Occupy Democrats reporting a series of events involving Gulf states were the result of President Donald Trump and his son-in-law and adviser Jared Kushner "using American foreign policy to enrich themselves":   Although the sequence of events referenced in the meme is described accurately according to reputable news reports, the motives, connections, and causality the meme ascribes to those events have not been proved.</code> | <code>1</code> |
+  | <code>Is there an anticipated asteroid impact on Earth during the Christmas period?</code> | <code>On Oct.</code>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | <code>0</code> |
+  | <code>Cook County Correctional Center</code>                                               | <code>The photographs displayed below began circulating in May 2008 accompanied by a number of different textual descriptions, all of them identifying the structure shown as a new correctional center somewhere within the United States or United Kingdom (with the variant placing it in Chicago being the most common) and decrying the large expenditure of tax dollars being wasted on pampering criminals by providing them with such luxurious and comfortable surroundings.</code>                                              | <code>0</code> |
 * Loss: [<code>CrossEntropyLoss</code>](https://sbert.net/docs/package_reference/cross_encoder/losses.html#crossentropyloss)
 
 ### Training Hyperparameters

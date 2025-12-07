@@ -1,16 +1,59 @@
-# Ignore Python virtual environments
+# Python virtual environments
 /.venv
+venv/
+env/
 
-# Ignore temporary files
-*.pth
+# Python cache
 *.pyc
 __pycache__/
+*.pyo
+*.pyd
+.Python
 
-# Ignore IPFS temporary files and downloaded models
+# Model weights and checkpoints (too large for GitHub)
+*.pth
+*.safetensors
+*.bin
+model/global_model/*.safetensors
+model/global_model/*.pth
+checkpoints/
+
+# IPFS temporary files and downloaded models
 temp_*.pth
 Qm*/
 client_*_model/
 temp_model_*/
 
-# Ignore node_modules
+# Node modules
 hardhat-project/node_modules/
+
+# Data files (too large for GitHub - use Drive/server)
+data/
+*.json.gz
+*.jsonl.gz
+
+# Archives (experimental data - keep local only)
+archive/
+*.zip
+*.tar.gz
+
+# Large augmented datasets (keep only in archive for local reference)
+*_augmented*.json
+*_with_evidence*.json
+*_limited_llm.json
+*_full_augmented.json
+
+# Logs and temporary files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Ignore paper drafts
+paper/
